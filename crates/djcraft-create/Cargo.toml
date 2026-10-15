@@ -1,0 +1,23 @@
+[package]
+name = "djcraft-create"
+description = "DjCraft document builder: makes DjVu files from scans, photos, PDF and other DjVu files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+djvu-rs.workspace = true
+thiserror.workspace = true
+log.workspace = true
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff", "bmp", "gif", "webp"] }
+hayro = "0.8"
+
+[dev-dependencies]
+djcraft-core.workspace = true
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+
+[lints]
+workspace = true

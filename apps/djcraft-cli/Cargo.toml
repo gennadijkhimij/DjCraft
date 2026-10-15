@@ -1,0 +1,20 @@
+[package]
+name = "djcraft-cli"
+description = "DjCraft command line: create DjVu files, extract pages, export PDF, show document info"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "djcraft-cli"
+path = "src/main.rs"
+
+[dependencies]
+djcraft-core.workspace = true
+djcraft-create.workspace = true
+
+[lints]
+workspace = true

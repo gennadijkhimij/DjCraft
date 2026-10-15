@@ -1,0 +1,158 @@
+# Ukrainian (uk) catalog. Columns, separated by a TAB:  context <TAB> source <TAB> translation
+#
+#   context  empty      a plain UI string; `source` is the English text in the code
+#            @plural    `source` is "one|other" (English forms); the translation lists the
+#                       Ukrainian forms one|few|many separated by "|" (1 сторінка, 2 сторінки, 5 сторінок)
+#   escapes  \n  \t  \\  inside a column. `{name}` placeholders must appear in both columns.
+#   lines starting with # and blank lines are ignored.
+#
+# Translated from the meaning of the English text (clean-room): no other program's string
+# tables were used. Product names (DjCraft, DjVu, PNG, Rust, egui) stay in Latin letters.
+
+	A fast, portable DjVu viewer	Швидкий портативний переглядач DjVu
+	A fast, portable DjVu viewer written in Rust.	Швидкий портативний переглядач DjVu, написаний на Rust.
+	About {app}	Про {app}
+	Actual size	Справжній розмір
+	All files	Усі файли
+	As in the system	Як у системі
+	Ask before opening web links	Питати перед відкриттям вебпосилань
+	Back	Назад
+	Back / forward	Назад / вперед
+	Cancel	Скасувати
+	Cannot open {file}:\n{error}	Не вдалося відкрити {file}:\n{error}
+	Cannot save {file}:\n{error}	Не вдалося зберегти {file}:\n{error}
+	Clear the list	Очистити список
+	Close	Закрити
+	Close tab	Закрити вкладку
+	Contents	Зміст
+	Copy address	Копіювати адресу
+	Copy page text	Копіювати текст сторінки
+	Copy selected text	Копіювати виділений текст
+	Dark	Темна
+	DjVu decoding: djvu-rs (MIT). Interface: egui.	Декодування DjVu: djvu-rs (MIT). Інтерфейс: egui.
+	DjVu documents	Документи DjVu
+	Exit	Вихід
+	Export page as PNG…	Експортувати сторінку в PNG…
+	File	Файл
+	Find	Знайти
+	Find in document	Пошук у документі
+	Find…	Пошук…
+	First / last page	Перша / остання сторінка
+	First page	Перша сторінка
+	First page alone (cover)	Перша сторінка окремо (обкладинка)
+	Fit page	Сторінка повністю
+	Fit width	За шириною
+	Fit width / fit page	За шириною / сторінка повністю
+	Forward	Вперед
+	Free and open source: MIT OR Apache-2.0.	Вільна програма з відкритим кодом: MIT OR Apache-2.0.
+	Full screen	Повноекранний режим
+	Go	Перейти
+	Go to page	Перехід на сторінку
+	Go to page…	Перейти на сторінку…
+	Hand: drag to scroll	Рука: прокручування перетягуванням
+	Help	Довідка
+	Interface language	Мова інтерфейсу
+	Keyboard shortcuts	Гарячі клавіші
+	Last page	Остання сторінка
+	Leave full screen, clear selection and search	Вийти з повноекранного режиму, зняти виділення й пошук
+	Light	Світла
+	Match case	Враховувати регістр
+	Next / previous match	Наступний / попередній збіг
+	Next / previous page	Наступна / попередня сторінка
+	Next match	Наступний збіг
+	Next page	Наступна сторінка
+	Next tab	Наступна вкладка
+	No document open	Документ не відкрито
+	No recent files	Немає недавніх файлів
+	Nothing found	Нічого не знайдено
+	Open a DjVu file…	Відкрити файл DjVu…
+	Open in browser	Відкрити в браузері
+	Open the settings folder	Відкрити теку налаштувань
+	Open web link?	Відкрити вебпосилання?
+	Opening…	Відкриття…
+	Open…	Відкрити…
+	Page {page}	Сторінка {page}
+	Page {page} of {n}	Сторінка {page} з {n}
+	Pages	Сторінки
+	Portable	Портативна
+	Portable mode: settings are kept next to the program	Портативний режим: налаштування зберігаються поруч із програмою
+	Previous match	Попередній збіг
+	Previous page	Попередня сторінка
+	Project website	Сайт проєкту
+	Recent files	Недавні файли
+	Reopen documents at the last page read	Відкривати документи на останній прочитаній сторінці
+	Rotate left	Повернути ліворуч
+	Rotate right	Повернути праворуч
+	Rotate right / left	Повернути праворуч / ліворуч
+	Saved {file}	Збережено {file}
+	Scroll one screen	Прокрутити на екран
+	Search	Пошук
+	Select text	Виділення тексту
+	Settings	Налаштування
+	Settings are kept in the user profile	Налаштування зберігаються в профілі користувача
+	Settings folder: {dir}	Тека налаштувань: {dir}
+	Side panel	Бічна панель
+	Something went wrong	Сталася помилка
+	Stop	Зупинити
+	The document links to:	Документ посилається на:
+	Theme	Тема
+	This document has no table of contents	У цьому документі немає змісту
+	This page could not be decoded	Цю сторінку не вдалося декодувати
+	This page has no text layer	На цій сторінці немає текстового шару
+	Two pages side by side	Дві сторінки поруч
+	View	Вигляд
+	Whole words	Цілі слова
+	Zoom at the pointer	Масштаб навколо вказівника
+	Zoom in	Збільшити
+	Zoom in / out	Збільшити / зменшити
+	Zoom out	Зменшити
+	of {n}	з {n}
+	p. {page}	с. {page}
+	…or drop files on this window	…або перетягніть файли у це вікно
+	Add files…	Додати файли…
+	Author	Автор
+	Automatic (by page content)	Автоматично (за вмістом сторінки)
+	Black and white — text scans, smallest	Чорно-біле — скани тексту, найменший розмір
+	Cancelled	Скасовано
+	Choose another file name: this is the open document.	Виберіть іншу назву: це відкритий документ.
+	Clear	Очистити
+	Colour — text over pictures	Кольорове — текст поверх зображень
+	Colour, archival quality	Кольорове, архівна якість
+	Compression	Стиснення
+	Create DjVu	Створення DjVu
+	Create DjVu…	Створити DjVu…
+	Created {file}	Створено {file}
+	Creating {file}	Створення {file}
+	Image resolution	Роздільність зображень
+	Move down	Нижче
+	Move up	Вище
+	No files yet	Файлів ще немає
+	None	Без змісту
+	One entry per file	Пункт для кожного файлу
+	Only what DjVu files already have	Лише наявний у файлах DjVu
+	Open when done	Відкрити після створення
+	PDF pages at	Сторінки PDF у
+	Pages come from the files below, in this order. Add scans, photos, PDF or DjVu files — or drop them on the window.	Сторінки беруться з файлів нижче в такому порядку. Додайте скани, фото, PDF чи DjVu — або перетягніть їх у вікно.
+	Photo — pictures and grey scans	Фото — зображення й сірі скани
+	Printing {file}	Друк {file}
+	Print…	Друк…
+	Remove	Вилучити
+	Save as PDF…	Зберегти як PDF…
+	Save pages as DjVu	Зберегти сторінки як DjVu
+	Save pages as DjVu…	Зберегти сторінки як DjVu…
+	Save…	Зберегти…
+	Saving {file}	Збереження {file}
+	Scans, PDF and DjVu	Скани, PDF і DjVu
+	Sent to the printer	Надіслано на принтер
+	Sort by name	Упорядкувати за назвою
+	Table of contents	Зміст
+	The printer refused the document	Принтер не прийняв документ
+	The printer refused the page	Принтер не прийняв сторінку
+	Title	Назва
+	Working…	Виконується…
+	image	зображення
+	the scanner's resolution, for the page size	роздільність сканера — для розміру сторінки
+	{file} is one of the files being joined; choose another name.	{file} — один із файлів, що об'єднуються; виберіть іншу назву.
+	{task} failed:\n{error}	{task} — помилка:\n{error}
+@plural	{n} match|{n} matches	{n} збіг|{n} збіги|{n} збігів
+@plural	{n} file|{n} files	{n} файл|{n} файли|{n} файлів

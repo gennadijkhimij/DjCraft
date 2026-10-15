@@ -1,0 +1,13 @@
+DjCraft — portable mode / портативний режим
+
+EN: While this file sits next to djcraft.exe, DjCraft keeps its settings and log in the
+DjCraftData folder beside it and writes nothing to the user profile or the registry.
+Copy the whole folder (USB stick, network share) and it travels with you. Delete this
+file to keep settings in %APPDATA%\DjCraft instead. If the folder is read-only,
+DjCraft falls back to %APPDATA%\DjCraft by itself.
+
+UK: Поки цей файл лежить поруч із djcraft.exe, DjCraft зберігає налаштування й журнал
+у теці DjCraftData поруч і нічого не пише в профіль користувача чи реєстр.
+Скопіюйте всю теку (флешка, мережевий диск) — налаштування переїдуть разом із нею.
+Видаліть цей файл, щоб налаштування зберігалися в %APPDATA%\DjCraft. Якщо тека лише
+для читання, DjCraft сам перейде на %APPDATA%\DjCraft.

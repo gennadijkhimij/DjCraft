@@ -1,0 +1,19 @@
+DjCraft
+Copyright (c) 2026 Gennadij Khimij and the DjCraft contributors
+
+Licensed under either of
+  * Apache License, Version 2.0 (LICENSE-APACHE)
+  * MIT license (LICENSE-MIT)
+at your option.
+
+Parts adapted from PdfCraft (https://github.com/storytold/pdfcraft),
+Copyright (c) 2026 ArtCraft Team and the PdfCraft contributors, MIT OR Apache-2.0:
+  * crates/djcraft-ui/src/portable.rs      (portable mode)
+  * crates/djcraft-ui/src/i18n/            (TSV catalog scheme, Ukrainian plural rule)
+  * apps/djcraft/build.rs, src/windows_manifest.rs (Windows resources)
+  * packaging/windows/package.ps1          (static-CRT portable zip)
+
+DjCraft does not contain code from WinDjView or DjVuLibre (both GPL). DjVu is decoded by
+djvu-rs (MIT), a clean-room implementation of the DjVu v3 specification.
+
+Third-party components and assets are listed in ATTRIBUTION.md.

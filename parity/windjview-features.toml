@@ -1,0 +1,167 @@
+# Функції WinDjView і їх стан у DjCraft. Описано з поведінки програми (clean-room), не з коду.
+# status: shipped (є тест або перевірений сценарій у `evidence`) | partial | planned | wontfix
+
+[[feature]]
+id = "open.bundled"
+name = "Відкриття багатосторінкових DjVu (bundled DJVM) і односторінкових"
+status = "shipped"
+evidence = "crates/djcraft-core/tests/real_files.rs::sample_files_open_render_and_search"
+
+[[feature]]
+id = "open.indirect"
+name = "Непрямі (indirect) документи з окремими файлами сторінок"
+status = "partial"
+evidence = "limits::tests::escaping_names_are_refused; потрібен реальний зразок у тестах"
+
+[[feature]]
+id = "view.continuous"
+name = "Неперервне прокручування сторінок"
+status = "shipped"
+evidence = "ручна перевірка 14.10.2026, trachtenberg.djvu (134 с.)"
+
+[[feature]]
+id = "view.facing"
+name = "Розворот: дві сторінки поруч, перша окремо"
+status = "partial"
+evidence = "реалізовано (view.rs::rows), без автотесту"
+
+[[feature]]
+id = "view.zoom"
+name = "Масштаб: за шириною, сторінка цілком, 100 %, довільний, Ctrl+коліщатко"
+status = "shipped"
+evidence = "ручна перевірка; view::tests::zoom_steps_are_sorted_and_in_range"
+
+[[feature]]
+id = "view.rotate"
+name = "Поворот на 90°"
+status = "shipped"
+evidence = "real_files.rs (рендер у 4 орієнтаціях), geom::tests"
+
+[[feature]]
+id = "view.fullscreen"
+name = "Повноекранний режим"
+status = "partial"
+
+[[feature]]
+id = "view.tabs"
+name = "Кілька документів у вкладках"
+status = "partial"
+
+[[feature]]
+id = "nav.thumbnails"
+name = "Панель мініатюр"
+status = "shipped"
+evidence = "ручна перевірка 14.10.2026"
+
+[[feature]]
+id = "nav.outline"
+name = "Зміст (закладки NAVM)"
+status = "shipped"
+evidence = "create.rs::images_and_pdf_become_one_document_with_an_outline, djvu_inputs_merge_and_keep_their_outlines"
+
+[[feature]]
+id = "nav.links"
+name = "Гіперпосилання на сторінках (внутрішні й зовнішні)"
+status = "shipped"
+evidence = "create.rs::links_added_to_a_page_are_clickable_in_the_viewer"
+
+[[feature]]
+id = "nav.history"
+name = "Назад / вперед по переходах"
+status = "partial"
+
+[[feature]]
+id = "text.search"
+name = "Пошук по текстовому шару з підсвічуванням"
+status = "shipped"
+evidence = "search::tests, real_files.rs::search_finds_words_on_the_page"
+
+[[feature]]
+id = "text.select"
+name = "Виділення й копіювання тексту"
+status = "partial"
+
+[[feature]]
+id = "export.png"
+name = "Експорт сторінки в зображення; вирізання сторінок у новий DjVu"
+status = "partial"
+evidence = "PNG у повній роздільності; create.rs (extract_pages); BMP/TIFF — planned"
+
+[[feature]]
+id = "export.pdf"
+name = "Експорт документа в PDF"
+status = "shipped"
+evidence = "real_files.rs::pdf_export_writes_a_pdf; djcraft-cli pdf на 13 сторінках (14.10.2026)"
+
+[[feature]]
+id = "print"
+name = "Друк"
+status = "partial"
+evidence = "apps/djcraft/src/print.rs; діалог і GDI зібрані, на реальному принтері ще не перевірено"
+
+[[feature]]
+id = "create.djvu"
+name = "Створення DjVu зі сканів, фото, PDF і DjVu (понад WinDjView)"
+status = "shipped"
+evidence = "crates/djcraft-create/tests/create.rs (6 тестів)"
+
+[[feature]]
+id = "view.tiles"
+name = "Чіткість при великому масштабі (рендер плитками)"
+status = "shipped"
+evidence = "real_files.rs::tiles_match_the_whole_page_render"
+
+[[feature]]
+id = "settings.restore"
+name = "Відкриття на останній прочитаній сторінці"
+status = "shipped"
+evidence = "settings::tests; ручна перевірка (повернення на с. 8)"
+
+[[feature]]
+id = "settings.portable"
+name = "Портативний режим без інсталяції"
+status = "shipped"
+evidence = "portable::tests"
+
+[[feature]]
+id = "ui.ukrainian"
+name = "Український інтерфейс"
+status = "shipped"
+evidence = "i18n::tests::ukrainian_covers_every_ui_string"
+
+[[feature]]
+id = "view.display_mode"
+name = "Режими показу шарів: кольоровий, чорно-білий (маска), фон, передній план"
+status = "planned"
+
+[[feature]]
+id = "view.adjust"
+name = "Яскравість, контраст, гамма, інверсія кольорів"
+status = "planned"
+
+[[feature]]
+id = "annot.bookmarks"
+name = "Власні закладки й нотатки користувача (окремо від файлу)"
+status = "planned"
+
+[[feature]]
+id = "nav.magnifier"
+name = "Лупа"
+status = "planned"
+
+[[feature]]
+id = "dict.lookup"
+name = "Словники (Lingvo) — пошук слова під курсором"
+status = "wontfix"
+evidence = "застаріла інтеграція; можливо як пошук у вебсловнику"
+
+[[feature]]
+id = "assoc.files"
+name = "Асоціація .djvu з програмою"
+status = "planned"
+evidence = "для портативної версії — лише за явною дією користувача (HKCU, OpenWithProgids)"
+
+[[feature]]
+id = "single.instance"
+name = "Відкриття файлу в уже запущеному вікні"
+status = "planned"

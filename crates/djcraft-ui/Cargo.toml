@@ -1,0 +1,27 @@
+[package]
+name = "djcraft-ui"
+description = "DjCraft desktop shell (egui): tabs, continuous page view, thumbnails, outline, search"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+djcraft-core.workspace = true
+djcraft-create.workspace = true
+egui.workspace = true
+eframe.workspace = true
+rfd.workspace = true
+png.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+log.workspace = true
+sys-locale.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.6"
+
+[lints]
+workspace = true

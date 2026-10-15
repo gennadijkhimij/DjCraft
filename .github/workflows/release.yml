@@ -1,0 +1,92 @@
+name: Release
+
+# A tag v*.*.* builds the portable zips and drafts a GitHub release (published by hand).
+# Code signing (SignPath Foundation) runs when the repository variable SIGNPATH_ORGANIZATION_ID
+# and the secret SIGNPATH_API_TOKEN are set; until then the exe ships unsigned.
+# See docs/CODE_SIGNING_POLICY.md.
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            triple: x86_64-pc-windows-msvc
+          - arch: x86
+            triple: i686-pc-windows-msvc
+    env:
+      SIGNPATH: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.triple }}
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $env:CARGO_TARGET_${{ matrix.arch == 'x64' && 'X86_64' || 'I686' }}_PC_WINDOWS_MSVC_RUSTFLAGS = "-C target-feature=+crt-static"
+          $env:DJCRAFT_REQUIRE_WINRES = "1"
+          cargo build --release --locked -p djcraft -p djcraft-cli --target ${{ matrix.triple }}
+
+      - name: Upload unsigned binaries for signing
+        if: env.SIGNPATH == 'true'
+        id: unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-${{ matrix.arch }}
+          path: |
+            target/${{ matrix.triple }}/release/djcraft.exe
+            target/${{ matrix.triple }}/release/djcraft-cli.exe
+
+      - name: Sign with SignPath
+        if: env.SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: DjCraft
+          signing-policy-slug: ${{ startsWith(github.ref, 'refs/tags/') && 'release-signing' || 'test-signing' }}
+          artifact-configuration-slug: windows-exe
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+
+      - name: Put signed binaries in place
+        if: env.SIGNPATH == 'true'
+        shell: pwsh
+        run: Copy-Item signed/*.exe target/${{ matrix.triple }}/release/ -Force
+
+      - name: Package portable zip
+        shell: pwsh
+        run: packaging/windows/package.ps1 -Arch ${{ matrix.arch }} -SkipBuild
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: djcraft-windows-${{ matrix.arch }}
+          path: dist/*.zip*
+
+  publish:
+    needs: windows
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: djcraft-windows-*
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: dist/*
