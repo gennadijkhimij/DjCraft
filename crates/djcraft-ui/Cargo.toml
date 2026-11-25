@@ -19,6 +19,7 @@ serde.workspace = true
 serde_json.workspace = true
 log.workspace = true
 sys-locale.workspace = true
+jiff = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.6"

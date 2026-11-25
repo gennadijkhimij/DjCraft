@@ -72,7 +72,7 @@
 	Opening…	Відкриття…
 	Open…	Відкрити…
 	Page {page}	Сторінка {page}
-	Page {page} of {n}	Сторінка {page} з {n}
+	Page {page} of {n}	Сторінка {page} із {n}
 	Pages	Сторінки
 	Portable	Портативна
 	Portable mode: settings are kept next to the program	Портативний режим: налаштування зберігаються поруч із програмою
@@ -154,5 +154,45 @@
 	the scanner's resolution, for the page size	роздільність сканера — для розміру сторінки
 	{file} is one of the files being joined; choose another name.	{file} — один із файлів, що об'єднуються; виберіть іншу назву.
 	{task} failed:\n{error}	{task} — помилка:\n{error}
+	A fast DjVu viewer	Швидкий переглядач DjVu
+	Jan.	січ.
+	Feb.	лют.
+	Mar.	бер.
+	Apr.	квіт.
+	May	трав.
+	Jun.	черв.
+	Jul.	лип.
+	Aug.	серп.
+	Sep.	вер.
+	Oct.	жовт.
+	Nov.	лист.
+	Dec.	груд.
+	Bookmark added	Закладку додано
+	Bookmark removed	Закладку вилучено
+	Bookmark this page	Додати закладку на сторінку
+	Bookmarks	Закладки
+	Copy	Копіювати
+	Create DjVu from scans, photos or PDF…	Створити DjVu зі сканів, фото чи PDF…
+	DjVu decoding	Декодування
+	Home	Головна
+	Interface	Інтерфейс
+	Licence	Ліцензія
+	MIT or Apache-2.0	MIT або Apache-2.0
+	Made with	Розроблено на
+	No bookmarks yet. While reading, press Ctrl+D to mark a page.	Закладок ще немає. Під час читання натисніть Ctrl+D, щоб позначити сторінку.
+	One page	Одна сторінка
+	Open file	Відкрити файл
+	Open folder	Відкрити теку
+	Reading	Читання
+	Recent	Нещодавні
+	Recent documents	Нещодавні документи
+	Remove bookmark	Вилучити закладку
+	Right-click a bookmark to remove it.	Щоб вилучити закладку, клацніть її правою кнопкою.
+	Settings folder	Тека налаштувань
+	Show all	Показати всі
+	The file is not found	Файл не знайдено
+	Your documents, close at hand	Ваші документи — під рукою
+	or drag a file here	або перетягніть файл сюди
+	{file} — p. {page}	{file} — с. {page}
 @plural	{n} match|{n} matches	{n} збіг|{n} збіги|{n} збігів
 @plural	{n} file|{n} files	{n} файл|{n} файли|{n} файлів

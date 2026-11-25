@@ -963,10 +963,11 @@ impl DocView {
                 (h / w.max(0.01)).clamp(0.2, 5.0)
             })
         };
-        let width = (ui.available_width() - 16.0).clamp(40.0, THUMB_WIDTH * 2.0);
+        let pal = crate::theme::palette(ui);
+        let width = (ui.available_width() - 70.0).clamp(40.0, THUMB_WIDTH);
         // Rows have one height (the tallest page sets it) so the list can be virtualised.
         let tallest = (0..n.min(2000)).map(aspect).fold(0.0, f32::max).max(0.5);
-        let row_h = width * tallest.min(1.6) + 22.0;
+        let row_h = width * tallest.min(1.6) + 40.0;
         let ppp = ui.ctx().pixels_per_point();
         let mut clicked = None;
         let mut wanted = HashSet::new();
@@ -989,12 +990,18 @@ impl DocView {
                 let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), row_h), Sense::click());
                 let a = aspect(i).min(1.6);
                 let w = if aspect(i) > 1.6 { width * 1.6 / aspect(i) } else { width };
-                let img = Rect::from_center_size(pos2(rect.center().x, rect.min.y + 4.0 + w * a / 2.0), vec2(w, w * a));
+                let img =
+                    Rect::from_center_size(pos2(rect.center().x, rect.min.y + 10.0 + w * a / 2.0), vec2(w, w * a));
                 let selected = i == current;
+                let cell = Rect::from_min_max(
+                    pos2(img.min.x - 10.0, rect.min.y + 3.0),
+                    pos2(img.max.x + 10.0, rect.max.y - 3.0),
+                );
                 if selected {
-                    ui.painter().rect_filled(rect.shrink(1.0), 4.0, ui.visuals().selection.bg_fill.gamma_multiply(0.5));
+                    let soft = if pal.dark { pal.panel } else { pal.accent_soft };
+                    ui.painter().rect(cell, 6.0, soft, Stroke::new(2.0, pal.accent), StrokeKind::Inside);
                 } else if resp.hovered() {
-                    ui.painter().rect_filled(rect.shrink(1.0), 4.0, ui.visuals().widgets.hovered.weak_bg_fill);
+                    ui.painter().rect_filled(cell, 6.0, pal.hover);
                 }
                 ui.painter().rect_filled(img, 0.0, Color32::WHITE);
                 match self.thumbs.get(&i) {
@@ -1022,18 +1029,18 @@ impl DocView {
                         }
                     }
                 }
-                ui.painter().rect_stroke(
-                    img,
-                    0.0,
-                    Stroke::new(1.0, ui.visuals().weak_text_color()),
-                    StrokeKind::Outside,
-                );
+                ui.painter().rect_stroke(img, 0.0, Stroke::new(1.0, pal.border), StrokeKind::Outside);
+                let label_y = rect.max.y - 15.0;
+                if selected {
+                    let pill = Rect::from_center_size(pos2(rect.center().x, label_y), vec2(36.0, 18.0));
+                    ui.painter().rect_filled(pill, 4.0, pal.accent);
+                }
                 ui.painter().text(
-                    pos2(rect.center().x, rect.max.y - 9.0),
+                    pos2(rect.center().x, label_y),
                     egui::Align2::CENTER_CENTER,
                     (i + 1).to_string(),
-                    egui::FontId::proportional(12.0),
-                    if selected { ui.visuals().strong_text_color() } else { ui.visuals().text_color() },
+                    egui::FontId::proportional(12.5),
+                    if selected { pal.on_accent } else { pal.text },
                 );
                 if resp.clicked() {
                     clicked = Some(i);

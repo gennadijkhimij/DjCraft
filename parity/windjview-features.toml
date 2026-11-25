@@ -142,7 +142,8 @@ status = "planned"
 [[feature]]
 id = "annot.bookmarks"
 name = "Власні закладки й нотатки користувача (окремо від файлу)"
-status = "planned"
+status = "partial"
+evidence = "settings::tests::bookmarks_toggle; закладки сторінок є (Ctrl+D, Головна → Закладки), нотаток ще немає"
 
 [[feature]]
 id = "nav.magnifier"

@@ -14,6 +14,7 @@
 | [rfd](https://github.com/PolyMeilex/rfd) | Bartłomiej Maryńczak and contributors | MIT | Native file dialogs |
 | [png](https://github.com/image-rs/image-png) | image-rs contributors | MIT OR Apache-2.0 | PNG export |
 | [serde](https://serde.rs), serde_json | David Tolnay, Erick Tryzelaar | MIT OR Apache-2.0 | Settings file |
+| [jiff](https://github.com/BurntSushi/jiff) | Andrew Gallant | Unlicense OR MIT | Local dates of recent files and bookmarks |
 | [sys-locale](https://github.com/1Password/sys-locale) | 1Password | MIT OR Apache-2.0 | System language |
 | [windows-sys](https://github.com/microsoft/windows-rs), windows-registry | Microsoft | MIT OR Apache-2.0 | DLL search hardening, printing (GDI), regional format |
 | Ubuntu-Light font (via `epaint_default_fonts`) | Canonical / Dalton Maag | Ubuntu Font Licence 1.0 | UI text (Latin, Cyrillic) |
@@ -28,3 +29,7 @@ The full dependency tree and every licence is checked by `cargo deny check` (see
 |---|---|---|
 | `assets/app-icon/djcraft.ico`, `djcraft.png`, `djcraft-document.ico` | DjCraft contributors, drawn by `assets/app-icon/make_icon.py` | MIT OR Apache-2.0 |
 | `crates/djcraft-ui/src/i18n/uk.tsv` | DjCraft contributors | MIT OR Apache-2.0 |
+| `crates/djcraft-ui/src/icons.rs` (outline icons drawn in code) | DjCraft contributors | MIT OR Apache-2.0 |
+| `docs/design/djcraft-light.png`, `djcraft-dark.png` (design mockups) | Gennadij Khimij | MIT OR Apache-2.0 |
+
+The UI font is Segoe UI, read from the user's Windows installation at run time; it is not shipped with DjCraft.

@@ -162,6 +162,7 @@ mod tests {
             include_str!("../app.rs"),
             include_str!("../view.rs"),
             include_str!("../create_ui.rs"),
+            include_str!("../home.rs"),
             include_str!("../../../../apps/djcraft/src/print.rs"),
         ];
         let mut missing = Vec::new();

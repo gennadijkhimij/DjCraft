@@ -9,8 +9,11 @@ use djcraft_core::OutlineItem;
 use egui::{Id, Key, KeyboardShortcut, Modifiers, RichText, Ui, ViewportCommand};
 
 use crate::create_ui::{CreateDialog, CreateRequest};
+use crate::home::{self, HomeAction, HomeTab};
 use crate::i18n::{self, fmt, trn};
+use crate::icons::Icon;
 use crate::settings::{Settings, SidePanel, Theme, ZoomMode};
+use crate::theme::{self, icon_button};
 use crate::view::{Action, DocView, Tool};
 use crate::worker::{Done, Pool};
 use crate::{APP_NAME, HOMEPAGE, PrintRequest, Printer, VERSION, portable};
@@ -65,6 +68,11 @@ pub struct DjCraftApp {
     task: Option<Task>,
     next_task: u64,
     printer: Option<Printer>,
+    /// The home screen is shown (always when nothing is open).
+    show_home: bool,
+    home_tab: HomeTab,
+    /// Pages to show once a file finishes opening (bookmarks).
+    open_at_page: Vec<(PathBuf, usize)>,
 }
 
 impl DjCraftApp {
@@ -96,7 +104,16 @@ impl DjCraftApp {
             task: None,
             next_task: 1,
             printer,
+            show_home: false,
+            home_tab: HomeTab::Home,
+            open_at_page: Vec::new(),
         };
+        theme::install(&cc.egui_ctx);
+        // Debug builds only: DJCRAFT_DEMO=about opens the About box (screenshots of the design).
+        #[cfg(debug_assertions)]
+        if std::env::var("DJCRAFT_DEMO").as_deref() == Ok("about") {
+            app.modal = Some(Modal::About);
+        }
         if let Some(why) = &portable::current().unwritable {
             log::warn!("{why}");
         }
@@ -127,10 +144,23 @@ impl DjCraftApp {
     // ---- files ------------------------------------------------------------------------------
 
     pub fn open(&mut self, path: PathBuf) {
+        self.open_at(path, None);
+    }
+
+    /// Open `path` (or switch to it) and, when given, show page `page`.
+    fn open_at(&mut self, path: PathBuf, page: Option<usize>) {
         let path = std::fs::canonicalize(&path).map(strip_verbatim).unwrap_or(path);
+        self.show_home = false;
         if let Some(i) = self.views.iter().position(|v| v.path() == path) {
             self.active = i;
+            if let (Some(p), Some(v)) = (page, self.views.get_mut(i)) {
+                v.go_to(p, true);
+            }
             return;
+        }
+        if let Some(p) = page {
+            self.open_at_page.retain(|(q, _)| *q != path);
+            self.open_at_page.push((path.clone(), p));
         }
         self.opening += 1;
         self.pool.open(path);
@@ -290,8 +320,13 @@ impl DjCraftApp {
                             }
                             let pos = if self.settings.restore_position { self.settings.position(&path) } else { None };
                             let s = &self.settings;
-                            let view =
+                            let mut view =
                                 DocView::new(self.next_id, doc, pos, (s.zoom_mode, s.zoom, s.facing, s.cover_page));
+                            if let Some(i) = self.open_at_page.iter().position(|(q, _)| *q == path) {
+                                let (_, page) = self.open_at_page.remove(i);
+                                view.go_to(page, false);
+                            }
+                            self.show_home = false;
                             self.next_id += 1;
                             self.views.push(view);
                             self.active = self.views.len() - 1;
@@ -375,6 +410,12 @@ impl DjCraftApp {
         }
         if key(cmd, Key::N) {
             self.create.open = true;
+        }
+        if key(Modifiers::NONE, Key::F1) {
+            self.modal = Some(Modal::Shortcuts);
+        }
+        if key(cmd, Key::D) {
+            self.toggle_bookmark(ctx);
         }
         if key(cmd, Key::P) && self.task.is_none() {
             self.print();
@@ -511,7 +552,7 @@ impl DjCraftApp {
                         ui.label(RichText::new(tl!("No recent files")).weak());
                     }
                     let mut pick = None;
-                    for p in &self.settings.recent {
+                    for p in self.settings.recent.iter().map(|r| &r.path) {
                         let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                         let r =
                             ui.add_enabled(p.exists(), egui::Button::new(name)).on_hover_text(p.display().to_string());
@@ -645,6 +686,11 @@ impl DjCraftApp {
                     changed = true;
                 }
                 ui.separator();
+                let select = self.view().is_some_and(|v| v.tool == Tool::Select);
+                if ui.add_enabled(has, egui::Button::selectable(select, tl!("Select text"))).clicked() {
+                    self.with_view(|v| v.tool = if select { Tool::Hand } else { Tool::Select });
+                }
+                ui.separator();
                 if ui.checkbox(&mut self.fullscreen, tl!("Full screen")).changed() {
                     ui.ctx().send_viewport_cmd(ViewportCommand::Fullscreen(self.fullscreen));
                 }
@@ -659,7 +705,19 @@ impl DjCraftApp {
                 }
             });
             ui.menu_button(tl!("Go"), |ui| {
+                if ui.button(tl!("Home")).clicked() {
+                    ui.close();
+                    self.show_home = true;
+                    self.home_tab = HomeTab::Home;
+                }
                 ui.add_enabled_ui(!self.views.is_empty(), |ui| {
+                    let marked = self.view().is_some_and(|v| self.settings.is_bookmarked(&v.path(), v.current_page));
+                    let label = if marked { tl!("Remove bookmark") } else { tl!("Bookmark this page") };
+                    if ui.add(egui::Button::new(label).shortcut_text("Ctrl+D")).clicked() {
+                        ui.close();
+                        self.toggle_bookmark(ui.ctx());
+                    }
+                    ui.separator();
                     if ui.button(tl!("First page")).clicked() {
                         self.with_view(|v| v.go_to(0, true));
                     }
@@ -721,20 +779,32 @@ impl DjCraftApp {
                 }
             });
             ui.menu_button(tl!("Help"), |ui| {
-                if ui.button(tl!("Keyboard shortcuts")).clicked() {
+                ui.set_min_width(250.0);
+                if theme::menu_item(ui, Icon::Keyboard, tl!("Keyboard shortcuts"), "F1").clicked() {
                     ui.close();
                     self.modal = Some(Modal::Shortcuts);
                 }
-                if ui.button(tl!("Project website")).clicked() {
+                if theme::menu_item(ui, Icon::Link, &format!("{} ↗", tl!("Project website")), "").clicked() {
                     ui.close();
                     ui.ctx().open_url(egui::OpenUrl::new_tab(HOMEPAGE));
                 }
-                if ui.button(fmt("About {app}", &[("app", &APP_NAME)])).clicked() {
+                theme::rule(ui);
+                if theme::menu_item(ui, Icon::Info, &fmt("About {app}", &[("app", &APP_NAME)]), "").clicked() {
                     ui.close();
                     self.modal = Some(Modal::About);
                 }
             });
         });
+    }
+
+    fn toggle_bookmark(&mut self, ctx: &egui::Context) {
+        let Some((path, page, title)) = self.view().map(|v| (v.path(), v.current_page, v.title.clone())) else {
+            return;
+        };
+        let label = fmt("{file} — p. {page}", &[("file", &title), ("page", &(page + 1))]);
+        let set = self.settings.toggle_bookmark(&path, page, label);
+        self.save_settings();
+        self.note(ctx, if set { tl!("Bookmark added") } else { tl!("Bookmark removed") });
     }
 
     fn with_view(&mut self, f: impl FnOnce(&mut DocView)) {
@@ -744,34 +814,23 @@ impl DjCraftApp {
     }
 
     fn toolbar(&mut self, ui: &mut Ui) {
-        ui.horizontal(|ui| {
-            if ui.button("🗁").on_hover_text(tl!("Open…")).clicked() {
+        let p = theme::palette(ui);
+        let printer = self.printer.is_some();
+        let idle = self.task.is_none();
+        ui.horizontal_centered(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            if icon_button(ui, Icon::Folder, tl!("Open…"), false).clicked() {
                 self.open_dialog();
             }
-            if ui.button("➕").on_hover_text(tl!("Create DjVu…")).clicked() {
-                self.create.open = true;
-            }
-            if self.printer.is_some()
-                && ui
-                    .add_enabled(!self.views.is_empty() && self.task.is_none(), egui::Button::new("🖶"))
-                    .on_hover_text(tl!("Print…"))
-                    .clicked()
-            {
-                self.print();
-            }
-            if ui.selectable_label(self.settings.show_side_panel, "☰").on_hover_text(tl!("Side panel")).clicked() {
-                self.settings.show_side_panel = !self.settings.show_side_panel;
-                self.save_settings();
-            }
-            ui.separator();
+            toolbar_gap(ui, p);
             let Some(v) = self.views.get_mut(self.active) else { return };
-            if ui.button("⏮").on_hover_text(tl!("First page")).clicked() {
-                v.go_to(0, true);
-            }
-            if ui.button("◀").on_hover_text(tl!("Previous page")).clicked() {
+            if icon_button(ui, Icon::ChevronLeft, tl!("Previous page"), false).clicked() {
                 v.prev_page();
             }
-            // Page number field.
+            if icon_button(ui, Icon::ChevronRight, tl!("Next page"), false).clicked() {
+                v.next_page();
+            }
+            ui.add_space(6.0);
             let key = (v.id, v.current_page);
             if self.page_field_page != Some(key) {
                 self.page_field = (v.current_page + 1).to_string();
@@ -779,32 +838,25 @@ impl DjCraftApp {
             }
             let r = ui.add(
                 egui::TextEdit::singleline(&mut self.page_field)
-                    .desired_width(48.0)
-                    .horizontal_align(egui::Align::Center),
+                    .desired_width(54.0)
+                    .horizontal_align(egui::Align::Center)
+                    .margin(egui::Margin::symmetric(6, 5)),
             );
+            let edge = if r.has_focus() { p.accent } else { p.border };
+            ui.painter().rect_stroke(r.rect, 6.0, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
             if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
                 if let Ok(n) = self.page_field.trim().parse::<usize>() {
                     v.go_to(n.clamp(1, v.page_count()) - 1, true);
                 }
                 self.page_field_page = None;
             }
-            ui.label(fmt("of {n}", &[("n", &v.page_count())]));
-            if ui.button("▶").on_hover_text(tl!("Next page")).clicked() {
-                v.next_page();
-            }
-            if ui.button("⏭").on_hover_text(tl!("Last page")).clicked() {
-                v.go_to(v.page_count().saturating_sub(1), true);
-            }
-            ui.separator();
-            if ui.button("➖").on_hover_text(tl!("Zoom out")).clicked() {
+            ui.label(RichText::new(format!("/ {}", v.page_count())).color(p.text_weak));
+            toolbar_gap(ui, p);
+            if icon_button(ui, Icon::Minus, tl!("Zoom out"), false).clicked() {
                 v.zoom_out();
             }
-            let label = match v.zoom_mode {
-                ZoomMode::FitWidth => tl!("Fit width").to_string(),
-                ZoomMode::FitPage => tl!("Fit page").to_string(),
-                ZoomMode::Fixed => format!("{:.0}%", v.effective_zoom() * 100.0),
-            };
-            egui::ComboBox::from_id_salt("zoom").selected_text(label).width(110.0).show_ui(ui, |ui| {
+            let label = format!("{:.0}%", v.effective_zoom() * 100.0);
+            let combo = egui::ComboBox::from_id_salt("zoom").selected_text(label).width(84.0).show_ui(ui, |ui| {
                 if ui.selectable_label(v.zoom_mode == ZoomMode::FitWidth, tl!("Fit width")).clicked() {
                     v.set_zoom_mode(ZoomMode::FitWidth);
                     self.settings.zoom_mode = ZoomMode::FitWidth;
@@ -821,41 +873,41 @@ impl DjCraftApp {
                     }
                 }
             });
-            if ui.button("➕").on_hover_text(tl!("Zoom in")).clicked() {
+            ui.painter().rect_stroke(
+                combo.response.rect,
+                6.0,
+                egui::Stroke::new(1.0, p.border),
+                egui::StrokeKind::Inside,
+            );
+            if icon_button(ui, Icon::Plus, tl!("Zoom in"), false).clicked() {
                 v.zoom_in();
             }
-            ui.separator();
-            if ui.button("⟲").on_hover_text(tl!("Rotate left")).clicked() {
-                v.rotate(false);
+            let fit = v.zoom_mode == ZoomMode::FitPage;
+            if icon_button(ui, Icon::Fit, tl!("Fit page"), fit).clicked() {
+                let mode = if fit { ZoomMode::FitWidth } else { ZoomMode::FitPage };
+                v.set_zoom_mode(mode);
+                self.settings.zoom_mode = mode;
             }
-            if ui.button("⟳").on_hover_text(tl!("Rotate right")).clicked() {
+            if icon_button(ui, Icon::RotateRight, tl!("Rotate right"), false).clicked() {
                 v.rotate(true);
             }
-            if ui.selectable_label(v.facing, "📖").on_hover_text(tl!("Two pages side by side")).clicked() {
-                self.settings.facing = !v.facing;
-                v.set_facing(self.settings.facing, self.settings.cover_page);
-            }
-            ui.separator();
-            if ui.selectable_label(v.tool == Tool::Hand, "✋").on_hover_text(tl!("Hand: drag to scroll")).clicked() {
-                v.tool = Tool::Hand;
-            }
-            if ui
-                .selectable_label(v.tool == Tool::Select, egui::RichText::new("T").strong())
-                .on_hover_text(tl!("Select text"))
-                .clicked()
-            {
-                v.tool = Tool::Select;
-            }
-            ui.separator();
-            if ui.button("🔍").on_hover_text(tl!("Find…")).clicked() {
-                self.settings.show_side_panel = true;
-                self.settings.side_panel = SidePanel::Search;
-                self.focus_search = true;
-            }
-            if ui.button("⛶").on_hover_text(tl!("Full screen")).clicked() {
-                self.fullscreen = !self.fullscreen;
-                ui.ctx().send_viewport_cmd(ViewportCommand::Fullscreen(self.fullscreen));
-            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add_space(4.0);
+                if printer {
+                    ui.add_enabled_ui(idle, |ui| {
+                        if icon_button(ui, Icon::Print, tl!("Print…"), false).clicked() {
+                            self.print();
+                        }
+                    });
+                    toolbar_gap(ui, p);
+                }
+                let searching = self.settings.show_side_panel && self.settings.side_panel == SidePanel::Search;
+                if icon_button(ui, Icon::Search, tl!("Find…"), searching).clicked() {
+                    self.settings.show_side_panel = true;
+                    self.settings.side_panel = SidePanel::Search;
+                    self.focus_search = true;
+                }
+            });
         });
     }
 
@@ -864,18 +916,17 @@ impl DjCraftApp {
         egui::ScrollArea::horizontal().id_salt("tabs").show(ui, |ui| {
             ui.horizontal(|ui| {
                 for (i, v) in self.views.iter().enumerate() {
-                    let r =
-                        ui.selectable_label(i == self.active, &v.title).on_hover_text(v.path().display().to_string());
+                    let r = theme::tab(ui, &v.title, i == self.active).on_hover_text(v.path().display().to_string());
                     if r.clicked() {
                         self.active = i;
                     }
                     if r.middle_clicked() {
                         close = Some(i);
                     }
-                    if ui.small_button("×").on_hover_text(tl!("Close tab")).clicked() {
+                    if icon_button(ui, Icon::Close, tl!("Close tab"), false).clicked() {
                         close = Some(i);
                     }
-                    ui.add_space(6.0);
+                    ui.add_space(8.0);
                 }
             });
         });
@@ -886,17 +937,22 @@ impl DjCraftApp {
 
     fn side_panel(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            let mut changed = false;
-            changed |=
-                ui.selectable_value(&mut self.settings.side_panel, SidePanel::Thumbnails, tl!("Pages")).changed();
-            changed |=
-                ui.selectable_value(&mut self.settings.side_panel, SidePanel::Outline, tl!("Contents")).changed();
-            changed |= ui.selectable_value(&mut self.settings.side_panel, SidePanel::Search, tl!("Search")).changed();
-            if changed {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            let before = self.settings.side_panel;
+            for (panel, label) in [
+                (SidePanel::Thumbnails, tl!("Pages")),
+                (SidePanel::Outline, tl!("Contents")),
+                (SidePanel::Search, tl!("Search")),
+            ] {
+                if theme::tab(ui, label, self.settings.side_panel == panel).clicked() {
+                    self.settings.side_panel = panel;
+                }
+            }
+            if self.settings.side_panel != before {
                 self.save_settings();
             }
         });
-        ui.separator();
+        theme::rule(ui);
         let Some(v) = self.views.get_mut(self.active) else {
             ui.label(RichText::new(tl!("No document open")).weak());
             return;
@@ -922,25 +978,29 @@ impl DjCraftApp {
     }
 
     fn status_bar(&mut self, ui: &mut Ui) {
-        ui.horizontal(|ui| {
-            if let Some(v) = self.view() {
-                ui.label(fmt("Page {page} of {n}", &[("page", &(v.current_page + 1)), ("n", &v.page_count())]));
-                if let Ok(m) = v.doc.page_meta(v.current_page) {
-                    ui.separator();
-                    ui.label(format!("{}×{} px, {} dpi", m.width, m.height, m.dpi));
-                }
-                ui.separator();
-                ui.label(format!("{:.0}%", v.effective_zoom() * 100.0));
+        let p = theme::palette(ui);
+        ui.horizontal_centered(|ui| {
+            let reading = !self.show_home;
+            if reading && let Some(v) = self.view() {
+                ui.label(
+                    RichText::new(fmt(
+                        "Page {page} of {n}",
+                        &[("page", &(v.current_page + 1)), ("n", &v.page_count())],
+                    ))
+                    .size(13.0),
+                );
                 if let Some(link) = &v.hover_link {
                     ui.separator();
-                    ui.label(RichText::new(link).italics());
+                    ui.label(RichText::new(link).italics().size(13.0).color(p.text_weak));
                 }
             }
             if let Some(t) = &self.task {
                 ui.separator();
                 let frac = if t.total > 0 { t.done as f32 / t.total as f32 } else { 0.0 };
                 let text = if t.total > 0 { format!("{} {}/{}", t.label, t.done, t.total) } else { t.label.clone() };
-                ui.add(egui::ProgressBar::new(frac).desired_width(260.0).text(text).animate(t.total == 0));
+                ui.add(
+                    egui::ProgressBar::new(frac).desired_width(260.0).text(text).animate(t.total == 0).fill(p.accent),
+                );
                 if !t.note.is_empty() {
                     ui.label(RichText::new(&t.note).weak());
                 }
@@ -957,48 +1017,49 @@ impl DjCraftApp {
             if let Some((msg, until)) = &self.message {
                 if now < *until {
                     ui.separator();
-                    ui.label(msg);
+                    ui.label(RichText::new(msg.as_str()).size(13.0));
                 } else {
                     self.message = None;
                 }
             }
+            if !reading || self.views.is_empty() {
+                return;
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if portable::current().dir.is_some() {
-                    ui.label(RichText::new(tl!("Portable")).weak()).on_hover_text(self.data_dir.display().to_string());
+                ui.spacing_mut().item_spacing.x = 2.0;
+                if icon_button(ui, Icon::List, tl!("Side panel"), self.settings.show_side_panel).clicked() {
+                    self.settings.show_side_panel = !self.settings.show_side_panel;
+                    self.save_settings();
+                }
+                let facing = self.settings.facing;
+                if icon_button(ui, Icon::TwoPages, tl!("Two pages side by side"), facing).clicked() && !facing {
+                    self.settings.facing = true;
+                    let c = self.settings.cover_page;
+                    self.with_view(|v| v.set_facing(true, c));
+                    self.save_settings();
+                }
+                if icon_button(ui, Icon::SinglePage, tl!("One page"), !facing).clicked() && facing {
+                    self.settings.facing = false;
+                    let c = self.settings.cover_page;
+                    self.with_view(|v| v.set_facing(false, c));
+                    self.save_settings();
                 }
             });
         });
     }
 
-    fn welcome(&mut self, ui: &mut Ui) {
-        ui.vertical_centered(|ui| {
-            ui.add_space(ui.available_height() * 0.2);
-            ui.heading(RichText::new(APP_NAME).size(32.0));
-            ui.label(tl!("A fast, portable DjVu viewer"));
-            ui.add_space(16.0);
-            if ui.add(egui::Button::new(RichText::new(tl!("Open a DjVu file…")).size(16.0))).clicked() {
-                self.open_dialog();
-            }
-            ui.label(RichText::new(tl!("…or drop files on this window")).weak());
-            if !self.settings.recent.is_empty() {
-                ui.add_space(24.0);
-                ui.label(RichText::new(tl!("Recent files")).strong());
-                let mut pick = None;
-                for p in self.settings.recent.iter().take(10) {
-                    let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    if ui
-                        .add_enabled(p.exists(), egui::Link::new(name))
-                        .on_hover_text(p.display().to_string())
-                        .clicked()
-                    {
-                        pick = Some(p.clone());
-                    }
-                }
-                if let Some(p) = pick {
-                    self.open(p);
+    fn home(&mut self, ui: &mut Ui) {
+        for a in home::show(ui, &mut self.home_tab, &mut self.settings, &self.data_dir) {
+            match a {
+                HomeAction::OpenDialog => self.open_dialog(),
+                HomeAction::Create => self.create.open = true,
+                HomeAction::Open(path, page) => self.open_at(path, page),
+                HomeAction::SettingsChanged => self.save_settings(),
+                HomeAction::OpenDataFolder => {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(format!("file:///{}", self.data_dir.display())));
                 }
             }
-        });
+        }
     }
 
     fn modals(&mut self, ctx: &egui::Context) {
@@ -1071,15 +1132,79 @@ impl DjCraftApp {
                     });
                 }
                 Modal::About => {
-                    ui.heading(format!("{APP_NAME} {VERSION}"));
-                    ui.label(tl!("A fast, portable DjVu viewer written in Rust."));
-                    ui.label(tl!("Free and open source: MIT OR Apache-2.0."));
-                    ui.label(tl!("DjVu decoding: djvu-rs (MIT). Interface: egui."));
-                    ui.hyperlink(HOMEPAGE);
-                    ui.label(RichText::new(fmt("Settings folder: {dir}", &[("dir", &self.data_dir.display())])).weak());
-                    if ui.button(tl!("Close")).clicked() {
-                        close = true;
-                    }
+                    let p = theme::palette(ui);
+                    ui.set_width(520.0);
+                    ui.horizontal(|ui| {
+                        let (rect, _) = ui.allocate_exact_size(egui::Vec2::splat(22.0), egui::Sense::hover());
+                        theme::logo(ui.painter(), rect);
+                        ui.label(RichText::new(fmt("About {app}", &[("app", &APP_NAME)])).size(15.0));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if icon_button(ui, Icon::Close, tl!("Close"), false).clicked() {
+                                close = true;
+                            }
+                        });
+                    });
+                    ui.add_space(10.0);
+                    ui.horizontal(|ui| {
+                        let (rect, _) = ui.allocate_exact_size(egui::Vec2::splat(64.0), egui::Sense::hover());
+                        theme::logo(ui.painter(), rect);
+                        ui.add_space(8.0);
+                        ui.vertical(|ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    RichText::new(APP_NAME).font(egui::FontId::new(30.0, theme::bold())).color(p.text),
+                                );
+                                let galley = ui.painter().layout_no_wrap(
+                                    VERSION.to_string(),
+                                    egui::FontId::proportional(12.0),
+                                    p.text_weak,
+                                );
+                                let (badge, _) =
+                                    ui.allocate_exact_size(galley.size() + egui::vec2(12.0, 6.0), egui::Sense::hover());
+                                ui.painter().rect_filled(badge, 4.0, p.hover);
+                                ui.painter().galley(badge.min + egui::vec2(6.0, 3.0), galley, p.text_weak);
+                            });
+                            ui.label(RichText::new(tl!("A fast, portable DjVu viewer")).color(p.text_weak));
+                        });
+                    });
+                    theme::rule(ui);
+                    ui.spacing_mut().interact_size.y = 18.0;
+                    egui::Grid::new("about").num_columns(2).spacing([60.0, 4.0]).show(ui, |ui| {
+                        for (k, val) in [
+                            (tl!("Made with"), "Rust".to_string()),
+                            (tl!("Interface"), "egui".to_string()),
+                            (tl!("DjVu decoding"), "djvu-rs (MIT)".to_string()),
+                            (tl!("Licence"), tl!("MIT or Apache-2.0").to_string()),
+                        ] {
+                            ui.label(RichText::new(k).size(13.0).color(p.text_weak));
+                            ui.label(RichText::new(val).size(13.0));
+                            ui.end_row();
+                        }
+                    });
+                    theme::rule(ui);
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(tl!("Settings folder")).size(13.0).color(p.text_weak));
+                        ui.add_space(30.0);
+                        let mut shown = self.data_dir.display().to_string();
+                        ui.add(egui::TextEdit::singleline(&mut shown).interactive(false).desired_width(270.0));
+                        if icon_button(ui, Icon::Copy, tl!("Copy"), false).clicked() {
+                            ui.ctx().copy_text(self.data_dir.display().to_string());
+                        }
+                    });
+                    ui.add_space(10.0);
+                    ui.horizontal(|ui| {
+                        if theme::outline_button(ui, Some(Icon::Github), "GitHub ↗").clicked() {
+                            open_url = Some(HOMEPAGE.to_string());
+                        }
+                        if theme::outline_button(ui, Some(Icon::Folder), tl!("Open folder")).clicked() {
+                            open_url = Some(format!("file:///{}", self.data_dir.display()));
+                        }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if theme::primary_button(ui, None, tl!("Close")).clicked() {
+                                close = true;
+                            }
+                        });
+                    });
                 }
                 Modal::Shortcuts => {
                     ui.heading(tl!("Keyboard shortcuts"));
@@ -1135,6 +1260,8 @@ fn shortcut_list() -> Vec<(&'static str, &'static str)> {
         ("Ctrl+O", tl!("Open…")),
         ("Ctrl+W", tl!("Close tab")),
         ("Ctrl+N", tl!("Create DjVu…")),
+        ("Ctrl+D", tl!("Bookmark this page")),
+        ("F1", tl!("Keyboard shortcuts")),
         ("Ctrl+P", tl!("Print…")),
         ("Ctrl+Tab", tl!("Next tab")),
         ("PgDn / PgUp", tl!("Next / previous page")),
@@ -1299,8 +1426,11 @@ impl eframe::App for DjCraftApp {
             self.remember_all();
         }
 
-        let title = match self.view() {
-            Some(v) => format!("{} — {APP_NAME}", v.title),
+        if self.views.is_empty() {
+            self.show_home = true;
+        }
+        let title = match self.view().filter(|_| !self.show_home) {
+            Some(v) => format!("{APP_NAME} — {}", v.title),
             None => APP_NAME.to_string(),
         };
         if title != self.title {
@@ -1308,18 +1438,37 @@ impl eframe::App for DjCraftApp {
             self.title = title;
         }
 
+        let p = theme::palette(ui);
+        let bar = |fill| {
+            egui::Frame::NONE
+                .fill(fill)
+                .inner_margin(egui::Margin::symmetric(8, 4))
+                .stroke(egui::Stroke::new(1.0, p.border))
+        };
+        let home = self.show_home || self.views.is_empty();
         if !self.fullscreen {
-            egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
-            egui::Panel::top("toolbar").show(ui, |ui| self.toolbar(ui));
-            if !self.views.is_empty() {
-                egui::Panel::top("tabs").show(ui, |ui| self.tabs(ui));
+            egui::Panel::top("menu").frame(bar(p.window)).show(ui, |ui| self.menu_bar(ui));
+            if !home {
+                egui::Panel::top("toolbar").exact_size(44.0).frame(bar(p.window)).show(ui, |ui| self.toolbar(ui));
+                if self.views.len() > 1 {
+                    egui::Panel::top("tabs").frame(bar(p.window)).show(ui, |ui| self.tabs(ui));
+                }
             }
-            egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui));
-            if self.settings.show_side_panel {
+            let busy = self.task.is_some() || self.opening > 0 || self.message.is_some();
+            if !home || busy {
+                egui::Panel::bottom("status").exact_size(32.0).frame(bar(p.window)).show(ui, |ui| self.status_bar(ui));
+            }
+            if !home && self.settings.show_side_panel {
                 let r = egui::Panel::left("side")
                     .resizable(true)
                     .default_size(self.settings.side_panel_width)
-                    .min_size(120.0)
+                    .min_size(140.0)
+                    .frame(
+                        egui::Frame::NONE
+                            .fill(p.window)
+                            .inner_margin(egui::Margin::symmetric(6, 4))
+                            .stroke(egui::Stroke::new(1.0, p.border)),
+                    )
                     .show(ui, |ui| self.side_panel(ui));
                 let w = r.response.rect.width();
                 if (w - self.settings.side_panel_width).abs() > 1.0 && !ctx.input(|i| i.pointer.any_down()) {
@@ -1329,10 +1478,12 @@ impl eframe::App for DjCraftApp {
             }
         }
         let mut actions = Vec::new();
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(ui.visuals().extreme_bg_color)).show(ui, |ui| {
-            match self.views.get_mut(self.active) {
-                Some(v) => v.show(ui, &self.pool, &mut actions),
-                None => self.welcome(ui),
+        let fill = if home { p.window } else { p.page_area };
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(fill)).show(ui, |ui| {
+            if home {
+                self.home(ui);
+            } else if let Some(v) = self.views.get_mut(self.active) {
+                v.show(ui, &self.pool, &mut actions);
             }
         });
         for a in actions {
@@ -1357,4 +1508,12 @@ impl eframe::App for DjCraftApp {
 
 fn file_name(p: &Path) -> String {
     p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+/// A thin vertical divider between toolbar groups.
+fn toolbar_gap(ui: &mut Ui, p: theme::Palette) {
+    ui.add_space(4.0);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(1.0, 22.0), egui::Sense::hover());
+    ui.painter().vline(rect.center().x, rect.y_range(), egui::Stroke::new(1.0, p.border));
+    ui.add_space(4.0);
 }

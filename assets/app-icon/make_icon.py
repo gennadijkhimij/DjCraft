@@ -11,8 +11,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
 SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
-BLUE = (31, 94, 168, 255)
-DARK = (18, 58, 110, 255)
+BLUE = (0x6C, 0x3F, 0xCF, 255)
+DARK = (0x4A, 0x26, 0x9E, 255)
 PAPER = (250, 248, 240, 255)
 AMBER = (245, 166, 35, 255)
 
@@ -27,19 +27,20 @@ def font(size):
 
 
 def app_icon(n=1024):
+    """Violet rounded square with a white "Dj" (docs/design)."""
     im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    # Vertical gradient from a lighter to the brand violet.
+    top, bottom = (0x84, 0x55, 0xE3), (0x5E, 0x33, 0xC2)
+    grad = Image.new("RGBA", (n, n))
+    gd = ImageDraw.Draw(grad)
+    for y in range(n):
+        t = y / (n - 1)
+        gd.line([(0, y), (n, y)], fill=tuple(int(a + (b - a) * t) for a, b in zip(top, bottom)) + (255,))
+    mask = Image.new("L", (n, n), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([n * 0.03, n * 0.03, n * 0.97, n * 0.97], radius=int(n * 0.21), fill=255)
+    im.paste(grad, (0, 0), mask)
     d = ImageDraw.Draw(im)
-    r = n // 6
-    d.rounded_rectangle([n * 0.04, n * 0.04, n * 0.96, n * 0.96], radius=r, fill=BLUE, outline=DARK, width=n // 40)
-    # A page with a folded corner.
-    x0, y0, x1, y1 = n * 0.22, n * 0.14, n * 0.78, n * 0.86
-    fold = n * 0.14
-    d.polygon([(x0, y0), (x1 - fold, y0), (x1, y0 + fold), (x1, y1), (x0, y1)], fill=PAPER)
-    d.polygon([(x1 - fold, y0), (x1 - fold, y0 + fold), (x1, y0 + fold)], fill=(210, 205, 190, 255))
-    f = font(int(n * 0.30))
-    d.text((n * 0.5, n * 0.52), "Dj", font=f, fill=DARK, anchor="mm")
-    # Amber underline: the "craft" accent.
-    d.rounded_rectangle([n * 0.30, n * 0.70, n * 0.70, n * 0.75], radius=n // 60, fill=AMBER)
+    d.text((n * 0.5, n * 0.52), "Dj", font=font(int(n * 0.56)), fill=(255, 255, 255, 255), anchor="mm")
     return im
 
 

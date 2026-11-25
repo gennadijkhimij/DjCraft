@@ -10,9 +10,12 @@ macro_rules! tl {
 
 mod app;
 mod create_ui;
+mod home;
 pub mod i18n;
+pub mod icons;
 pub mod portable;
 pub mod settings;
+pub mod theme;
 pub mod view;
 mod worker;
 
