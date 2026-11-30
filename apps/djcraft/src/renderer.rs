@@ -8,8 +8,34 @@
 //! remembered in `renderer.txt` (delete it, or set `DJCRAFT_RENDERER=wgpu`, to try wgpu again).
 //!
 //! `DJCRAFT_RENDERER=gl|wgpu` overrides everything for one run.
+//!
+//! On Windows wgpu is limited to Direct3D 12: by default it prefers Vulkan, and the Intel HD/UHD
+//! Vulkan driver (`igvk64.dll`) kills the process on the very first start (seen on Intel HD 630,
+//! driver 31.0.101.2140, and Intel UHD, 26.20.100.7926). Direct3D 12 is the native API there;
+//! with no usable DX12 adapter wgpu returns an error and `main` falls back to OpenGL.
+//! `WGPU_BACKEND` (e.g. `vulkan`) still overrides this for diagnostics.
 
 use std::path::{Path, PathBuf};
+
+use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup, wgpu::Backends};
+
+/// wgpu backends DjCraft lets wgpu pick from; `env` is `WGPU_BACKEND`, already parsed.
+pub fn wgpu_backends(env: Option<Backends>, windows: bool) -> Option<Backends> {
+    match env {
+        Some(b) => Some(b),
+        None if windows => Some(Backends::DX12),
+        None => None,
+    }
+}
+
+/// Applies [`wgpu_backends`] to eframe's wgpu setup (no-op off Windows without `WGPU_BACKEND`).
+pub fn limit_wgpu_backends(config: &mut WgpuConfiguration) {
+    if let (Some(backends), WgpuSetup::CreateNew(setup)) =
+        (wgpu_backends(Backends::from_env(), cfg!(windows)), &mut config.wgpu_setup)
+    {
+        setup.instance_descriptor.backends = backends;
+    }
+}
 
 /// Left in the data folder while a wgpu run is in progress.
 const MARKER: &str = "renderer-wgpu-running";
@@ -131,6 +157,24 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn windows_skips_vulkan() {
+        assert_eq!(wgpu_backends(None, true), Some(Backends::DX12));
+        assert_eq!(wgpu_backends(Some(Backends::VULKAN), true), Some(Backends::VULKAN));
+        assert_eq!(wgpu_backends(None, false), None);
+        let mut config = WgpuConfiguration::default();
+        if let WgpuSetup::CreateNew(setup) = &mut config.wgpu_setup {
+            setup.instance_descriptor.backends = Backends::all();
+        }
+        limit_wgpu_backends(&mut config);
+        if let WgpuSetup::CreateNew(setup) = &config.wgpu_setup
+            && cfg!(windows)
+            && Backends::from_env().is_none()
+        {
+            assert_eq!(setup.instance_descriptor.backends, Backends::DX12);
+        }
     }
 
     #[test]

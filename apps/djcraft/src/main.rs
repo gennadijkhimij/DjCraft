@@ -32,7 +32,7 @@ fn main() {
         }
     }
 
-    // wgpu (Direct3D 12 / Vulkan / Metal) first; OpenGL when it can't start (old drivers, VMs,
+    // wgpu first (Direct3D 12 only on Windows, see renderer::limit_wgpu_backends); OpenGL when it can't start (old drivers, VMs,
     // remote desktop), when a previous wgpu run crashed the process, or when DJCRAFT_RENDERER=gl.
     let selector = renderer::Selector::new(&data_dir);
     let (first, reason) = selector.pick();
@@ -132,7 +132,8 @@ fn run(renderer: eframe::Renderer, files: Vec<PathBuf>, marker: Option<renderer:
     if let Ok(icon) = eframe::icon_data::from_png_bytes(ICON_PNG) {
         viewport = viewport.with_icon(icon);
     }
-    let options = eframe::NativeOptions { viewport, renderer, centered: true, ..Default::default() };
+    let mut options = eframe::NativeOptions { viewport, renderer, centered: true, ..Default::default() };
+    renderer::limit_wgpu_backends(&mut options.wgpu_options);
     eframe::run_native(
         djcraft_ui::APP_NAME,
         options,

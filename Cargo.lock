@@ -781,7 +781,7 @@ dependencies = [
 
 [[package]]
 name = "djcraft"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "djcraft-core",
  "djcraft-ui",
@@ -793,7 +793,7 @@ dependencies = [
 
 [[package]]
 name = "djcraft-cli"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "djcraft-core",
  "djcraft-create",
@@ -801,7 +801,7 @@ dependencies = [
 
 [[package]]
 name = "djcraft-core"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "djvu-rs",
  "log",
@@ -810,7 +810,7 @@ dependencies = [
 
 [[package]]
 name = "djcraft-create"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "djcraft-core",
  "djvu-rs",
@@ -822,7 +822,7 @@ dependencies = [
 
 [[package]]
 name = "djcraft-ui"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "djcraft-core",
  "djcraft-create",
