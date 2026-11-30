@@ -94,7 +94,7 @@ cargo run --release -p djcraft -- book.djvu
 powershell -ExecutionPolicy Bypass -File packaging/windows/package.ps1
 ```
 
-Якщо GPU-рендер (wgpu) не стартує або драйвер обвалює програму на старті (бачили з Vulkan Intel UHD, `igvk64.dll`), DjCraft сам перемикається на OpenGL: після такого падіння наступний запуск уже йде через OpenGL, і вибір запам'ятовується у `renderer.txt` у теці даних. Вручну — `DJCRAFT_RENDERER=gl` або `DJCRAFT_RENDERER=wgpu` (перевизначає все на один запуск); щоб знову спробувати wgpu, видаліть `renderer.txt`.
+На Windows GPU-рендер (wgpu) працює лише через Direct3D 12: Vulkan-драйвер Intel HD/UHD (`igvk64.dll`) обвалює процес ще до першого кадру, тож Vulkan не використовується (для діагностики — змінна `WGPU_BACKEND`, напр. `vulkan`). Якщо GPU-рендер не стартує або драйвер обвалює програму на старті (бачили з Vulkan Intel UHD, `igvk64.dll`), DjCraft сам перемикається на OpenGL: після такого падіння наступний запуск уже йде через OpenGL, і вибір запам'ятовується у `renderer.txt` у теці даних. Вручну — `DJCRAFT_RENDERER=gl` або `DJCRAFT_RENDERER=wgpu` (перевизначає все на один запуск); щоб знову спробувати wgpu, видаліть `renderer.txt`.
 
 ## Структура
 
